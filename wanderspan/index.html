@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wanderspan Structures Lab</title>
+<meta name="description" content="Build skyscrapers, bridges and apartment blocks from structural cubes, then see the real 3D frame physics: forces, sway, wind and earthquakes.">
+<style>
+:root {
+  --bg: #eef1f4; --panel: rgba(255, 255, 255, .94); --solid: #ffffff; --ink: #1c2330; --muted: #5b6676; --line: #d8dde4;
+  --chip: #edf0f4; --accent: #c8553d; --accent-ink: #fff; --good: #2f9e5f; --bad: #d23c3c; --warn: #d98e04;
+  --shadow: 0 6px 24px rgba(20, 30, 45, .16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --panel: rgba(28, 33, 41, .94); --solid: #1c2129; --ink: #e8ecf1; --muted: #a0a9b6; --line: #343b47;
+    --chip: #2a313c; --accent: #ec7a5e; --accent-ink: #12161c; --good: #4cc27f; --bad: #f06a6a; --warn: #f0b13c;
+    --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --panel: rgba(28, 33, 41, .94); --solid: #1c2129; --ink: #e8ecf1; --muted: #a0a9b6; --line: #343b47;
+  --chip: #2a313c; --accent: #ec7a5e; --accent-ink: #12161c; --good: #4cc27f; --bad: #f06a6a; --warn: #f0b13c;
+  --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--ink); font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+button, select, input, textarea { font: inherit; color: inherit; }
+#view { position: fixed; inset: 0; touch-action: none; display: block; }
+.bar {
+  position: fixed; left: 16px; right: 16px; top: 12px; display: flex; gap: 8px; align-items: center; pointer-events: none; z-index: 3; flex-wrap: wrap;
+}
+.bar > * { pointer-events: auto; }
+.brand { background: var(--panel); border-radius: 12px; padding: 7px 12px; box-shadow: var(--shadow); font-weight: 800; letter-spacing: .02em; display: flex; gap: 8px; align-items: center; }
+.brand small { font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.pill { background: var(--panel); border: 0; border-radius: 12px; padding: 7px 12px; box-shadow: var(--shadow); cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.pill b { font-weight: 700; }
+.seg { display: flex; background: var(--panel); border-radius: 12px; padding: 3px; box-shadow: var(--shadow); }
+.seg button { border: 0; background: transparent; padding: 5px 11px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.spacer { flex: 1; }
+.panel { position: fixed; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); z-index: 2; backdrop-filter: blur(6px); }
+#notes { left: 16px; top: 64px; width: 300px; max-height: calc(100% - 150px); overflow: auto; padding: 14px 16px; }
+#notes h2 { margin: 0; font-size: 17px; }
+#notes .place { color: var(--accent); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+#notes .insp { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
+#notes p { margin: 6px 0; }
+#notes h3 { font-size: 12px; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+#notes textarea { width: 100%; min-height: 64px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); padding: 8px; resize: vertical; }
+#side { right: 16px; top: 64px; width: 290px; max-height: calc(100% - 150px); overflow: auto; padding: 12px 14px; }
+#side h3 { font-size: 12px; margin: 10px 0 6px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: flex; justify-content: space-between; }
+#side h3:first-child { margin-top: 0; }
+.field { margin: 6px 0 10px; }
+.field label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.field label b { color: var(--ink); font-weight: 600; }
+.field input[type=range] { width: 100%; accent-color: var(--accent); }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+.check small { display: block; color: var(--muted); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.stat { background: var(--chip); border-radius: 9px; padding: 6px 8px; cursor: help; }
+.stat small { display: block; color: var(--muted); font-size: 11px; }
+.stat b { font-variant-numeric: tabular-nums; font-size: 14px; }
+.stat.wide { grid-column: span 2; }
+.ok { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.status { font-size: 11px; color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.legend { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+.legend .ramp { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #7f93a6 0%, #3fae6a 45%, #f2b33d 75%, #e5533d 95%, #9b1426 100%); }
+.legend .ticks { display: flex; justify-content: space-between; }
+#tools {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 3;
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 32px);
+}
+.group { display: flex; gap: 3px; background: var(--panel); border-radius: 12px; padding: 3px; box-shadow: var(--shadow); }
+.tool { border: 0; background: transparent; padding: 6px 10px; border-radius: 9px; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tool[aria-pressed="true"] { background: var(--chip); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.tool:disabled { opacity: .4; cursor: default; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+#tip {
+  position: fixed; pointer-events: none; z-index: 4; background: var(--solid); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
+  box-shadow: var(--shadow); font-size: 12px; display: none; max-width: 280px;
+}
+#hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 2; background: rgba(20, 26, 34, .78); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 12px; pointer-events: none; max-width: calc(100% - 32px); text-align: center; }
+.overlay { position: fixed; inset: 0; background: rgba(10, 14, 20, .5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 6; }
+.hidden { display: none !important; }
+.card { background: var(--solid); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; width: min(760px, 100%); max-height: 100%; overflow: auto; }
+.card h2 { margin: 0 0 4px; font-size: 20px; }
+.card > p { color: var(--muted); margin: 4px 0 12px; }
+.sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.site { text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.site:hover, .site.current { border-color: var(--accent); }
+.site small { display: block; color: var(--accent); font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
+.site b { display: block; margin: 2px 0; }
+.site span { color: var(--muted); font-size: 12px; }
+.card .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.btn { border: 1px solid var(--line); background: var(--chip); border-radius: 10px; padding: 7px 14px; cursor: pointer; font-weight: 600; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.help li { margin: 5px 0; }
+.drawer-btn { display: none; }
+@media (max-width: 900px) {
+  #notes, #side { top: auto; bottom: calc(110px + env(safe-area-inset-bottom)); left: 16px; right: 16px; width: auto; max-height: 48%; }
+  #notes:not(.open), #side:not(.open) { display: none; }
+  .drawer-btn { display: flex; }
+  .brand small { display: none; }
+  #hint { display: none; }
+  .tool .lbl { display: none; }
+  .tool.sysbtn .lbl { display: inline; }
+}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div class="bar">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l4-3v15M9 21V4l6 3v14M15 21v-9l4 2v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    Wanderspan <small>structures lab</small>
+  </div>
+  <a class="pill" href="../" style="text-decoration:none;color:inherit" title="Back to portfolio">← Portfolio</a>
+  <button class="pill" id="siteBtn" title="Choose a site"><span id="sitePlace"></span> · <b id="siteTitle"></b> ▾</button>
+  <div class="spacer"></div>
+  <div class="seg" role="group" aria-label="View">
+    <button data-view="architecture" aria-pressed="true">Architecture</button>
+    <button data-view="structure" aria-pressed="false">Structure</button>
+  </div>
+  <button class="pill drawer-btn" id="notesBtn">Notes</button>
+  <button class="pill drawer-btn" id="sideBtn">Loads &amp; results</button>
+  <button class="pill" id="helpBtn" title="How it works">?</button>
+</div>
+
+<aside class="panel" id="notes" aria-label="Field notes">
+  <div class="place" id="nPlace"></div>
+  <h2 id="nTitle"></h2>
+  <div class="insp" id="nInspired"></div>
+  <div id="nBody"></div>
+  <h3>Try this</h3>
+  <p id="nTry"></p>
+  <div id="nLookWrap"><h3>When you visit</h3><p id="nLook"></p></div>
+  <h3>Your field notes</h3>
+  <textarea id="myNotes" placeholder="Where you saw it, what surprised you, how it felt to stand under it…"></textarea>
+</aside>
+
+<aside class="panel" id="side" aria-label="Loads and results">
+  <h3>Loads</h3>
+  <div class="field"><label for="wind">Wind <b id="windLbl"></b></label><input type="range" id="wind" min="0" max="75" step="1" value="30"></div>
+  <div class="field"><label for="pga">Earthquake <b id="pgaLbl"></b></label><input type="range" id="pga" min="0" max="0.6" step="0.02" value="0.2"></div>
+  <div class="field"><label for="dir">Direction <b id="dirLbl"></b></label><input type="range" id="dir" min="0" max="345" step="15" value="0"></div>
+  <div class="field"><label for="caseSel">Show</label>
+    <div class="seg" role="group" aria-label="Load case" id="caseSeg" style="box-shadow:none;background:var(--chip);flex-wrap:wrap">
+      <button data-case="3" aria-pressed="true">Worst</button>
+      <button data-case="0" aria-pressed="false">Gravity</button>
+      <button data-case="1" aria-pressed="false">Wind</button>
+      <button data-case="2" aria-pressed="false">Quake</button>
+    </div>
+  </div>
+  <label class="check"><input type="checkbox" id="autosize" checked><span>Auto-size members<small>Pick the lightest steel sections that are strong enough and keep wind sway under 1/400 of a storey, as an engineer would.</small></span></label>
+  <h3>View</h3>
+  <label class="check"><input type="checkbox" id="sway"><span>Animate natural sway<small>The building's first vibration mode, at its real period.</small></span></label>
+  <div class="field"><label for="exag">Deflection scale <b id="exagLbl"></b></label><input type="range" id="exag" min="0" max="3" step="0.05" value="1.5"></div>
+  <div class="legend" id="legend"><div>Member load, % of capacity</div><div class="ramp"></div><div class="ticks"><span>0</span><span>50</span><span>80</span><span>100+</span></div></div>
+  <h3>Results <span class="status" id="status"></span></h3>
+  <div class="stats" id="stats"></div>
+</aside>
+
+<div id="hint"></div>
+<div id="tip"></div>
+
+<div id="tools">
+  <div class="group" role="toolbar" aria-label="Tools">
+    <button class="tool" data-tool="add" aria-pressed="true" title="Add cubes (A). Shift-click adds five in a stack.">＋ <span class="lbl">Add</span></button>
+    <button class="tool" data-tool="paint" aria-pressed="false" title="Change a cube's structural system (P)">🖌 <span class="lbl">Paint</span></button>
+    <button class="tool" data-tool="remove" aria-pressed="false" title="Remove cubes (R)">✕ <span class="lbl">Remove</span></button>
+  </div>
+  <div class="group" role="toolbar" aria-label="Structural system" id="systems"></div>
+  <div class="group">
+    <button class="tool" id="undoBtn" title="Undo (Ctrl+Z)">↶</button>
+    <button class="tool" id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+    <button class="tool" id="resetBtn" title="Reset to the site's example"><span class="lbl">Reset</span><span aria-hidden="true">⟲</span></button>
+    <button class="tool" id="clearBtn" title="Remove everything"><span class="lbl">Clear</span><span aria-hidden="true">⌫</span></button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="sitesDlg">
+  <div class="card">
+    <h2>Where to?</h2>
+    <p>Each site is inspired by a structure worth travelling to see. Build its example, then change it and watch the physics respond. The examples are scaled-down sketches of the idea, not replicas.</p>
+    <div class="sites" id="sitesGrid"></div>
+    <div class="actions"><button class="btn" data-close>Close</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="helpDlg">
+  <div class="card help">
+    <h2>How it works</h2>
+    <p>Build with cubes. Each cube is one structural bay (4 m × 4 m, one 3.5 m storey) with a structural system: moment frame, braced frame, concrete core, open lattice or bridge truss.</p>
+    <ul>
+      <li><b>Build:</b> click the ground or the face of a cube to add one. Shift-click stacks five. Paint changes the system; Remove deletes. Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom.</li>
+      <li><b>Physics:</b> every cube becomes real members: columns, beams, braces, concrete walls and floor slabs. They are analysed together as a 3D frame using the direct stiffness method, with 6 degrees of freedom per joint.</li>
+      <li><b>Loads:</b> the weight of floors, people, facades and the steel itself. Wind pressure grows with height and pushes on the walls it faces. The earthquake force is worked out from the building's own natural period, so taller, softer buildings attract smaller forces but sway more.</li>
+      <li><b>Structure view:</b> members are coloured by how hard they work, and the deflected shape is exaggerated so you can see it. Hover a member for its forces.</li>
+      <li><b>Auto-size:</b> picks the lightest steel section for each member, then stiffens the building until it sways no more than 1/400 of a storey height in the wind. Compare steel per m² between systems: that is the "premium for height" engineers fight.</li>
+    </ul>
+    <p style="font-size:12px">Simplifications: linear elastic, static loads (the sway animation shows the computed first mode), pinned-free equivalent-diagonal walls and slabs, and simple code-style wind and earthquake loads. It shows how structures behave, but it is not a design tool.</p>
+    <div class="actions"><button class="btn primary" data-close>Start building</button></div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="frame3d.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
